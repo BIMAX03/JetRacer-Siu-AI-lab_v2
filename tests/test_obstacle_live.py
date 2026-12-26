@@ -11,6 +11,7 @@ from line_following import config, main, obstacle_calibration as calibration
 from line_following.distance_estimator import Pose
 from line_following.obstacle_avoidance import Command, ObstacleAvoidance, STOP
 from tests.obstacle_demo import Track
+from tests.obstacle_preview import ObstaclePreview
 
 
 class LiveTests(unittest.TestCase):
@@ -33,10 +34,12 @@ class LiveTests(unittest.TestCase):
             change.start()
             self.addCleanup(change.stop)
 
-    def measure_inputs(self, side="left", check=84.5):
+    def measure_inputs(self, side="left", check=84.5, retry=False):
         # Chỉ nhập số đo vật lý. Các tọa độ ảnh được tính lại từ camera giả.
-        for answer in ("16", "28", side, "68", "52", "12", "5"):
+        for answer in ("sua", "16", "28", side, "68", "52", "12", "5"):
             yield answer
+        if retry:
+            yield "50"  # Nhập sai mốc xa, không phải nhập lại từ đầu.
         for answer, z, offset in (("110", 5, 0), ("", 5, 0), ("20", 5, 20),
                                   ("", 110, 0), ("40", 110, 40), ("", check, 0)):
             self.track.pose = Pose(-offset, 0, 0)
@@ -58,6 +61,45 @@ class LiveTests(unittest.TestCase):
         self.measure.release.assert_called_once()
         self.assertFalse(self.bus.method_calls)
         self.cam.read.assert_not_called()
+
+    def test_invalid_far_distance_only_repeats_that_field(self):
+        cal = self.calibrate(retry=True)
+        self.assertEqual(cal.rows[1][0], 110)
+        self.assertEqual(cal.width_cm, 16)
+        self.assertFalse(self.bus.method_calls)
+
+    def test_enter_accepts_vehicle_preset_and_calibrates_before_avoidance(self):
+        self.assertFalse(ObstacleAvoidance(calibration.load_calibration()).ready)
+
+        def answers():
+            for z, offset in ((10, 0), (10, 0), (10, 7), (110, 0), (110, 20), (87.5, 0)):
+                self.track.pose = Pose(-offset, 0, 0)
+                self.measure.read.return_value = True, self.track.frame(z)
+                yield ""
+            raise KeyboardInterrupt  # Hủy trước khi chạy thật.
+
+        with patch("builtins.input", side_effect=answers()):
+            main.cli(["--avoid"])
+        self.assertTrue(self.profile.exists())
+        self.assertFalse(self.bus.method_calls)
+        cal = calibration.load_calibration()
+        self.assertEqual((cal.width_cm, cal.length_cm), (19.2, 24.3))
+        self.assertEqual((cal.side, cal.free_width_cm), ("left", 40))
+        self.assertEqual((cal.shift_cm, cal.stop_cm, cal.detect_cm), (55, 15, 105))
+        self.assertEqual([row[0] for row in cal.rows], [10, 110])
+
+        preview = ObstaclePreview(cal)
+        states = []
+        for i in range(230):
+            preview.render(self.track.frame(112), i / 30)
+            state = preview.pilot.state
+            if not states or states[-1] != state:
+                states.append(state)
+            if state == "STOP" or (state == "FOLLOW_LINE" and len(states) > 1):
+                break
+            self.track.move(preview.command or Command(0, config.AVOID_THROTTLE))
+        self.assertEqual(states, ["FOLLOW_LINE", "CHECK", "AVOID_LEFT", "PASS",
+                                  "RECOVER_LINE", "FOLLOW_LINE"], preview.pilot.reason)
 
     def test_bad_check_does_not_overwrite_profile(self):
         self.calibrate()

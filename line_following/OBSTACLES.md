@@ -34,26 +34,35 @@ Muốn đo riêng hoặc cập nhật số đo, chạy
 python3 -m line_following.main --calibrate
 ```
 
-1. Cố định góc camera, đặt xe thẳng, chuẩn bị thước và chính vật trụ xanh
-   sẽ dùng. Nhập chiều rộng và dài bao ngoài của xe theo cm. Nhập `left`
-   (trái) hoặc `right` (phải) và bề rộng trống nhỏ nhất tính từ tâm vạch
-   đến biên bên đó trên toàn đoạn.
-2. Nhập quãng tiến cần để dịch ngang và quãng dừng dự phòng. Đo trước trên
-   đoạn trống ở mức ga đang dùng. Khi đổi làn, đo dọc vạch từ lúc bắt đầu
-   bẻ lái đến khi cả xe đã lệch đủ và trở lại song song. Với quãng dừng,
-   tính cả độ trễ xử lý và phần xe còn trôi khi trả ga về 0. Mặc định
-   `--avoid` giới hạn ga ở `0.065` cả lúc bám vạch. Đây là lệnh ga, không phải vận tốc.
-3. Chọn hai mốc gần và xa theo giới hạn hiện trên màn hình. Ở **mỗi mốc**,
-   đặt vật giữa vạch, đo từ đầu xe tới mép gần nhất của vật. Rút tay và nhấn
-   Enter. Dịch vật ngang theo thước, giữ nguyên khoảng cách dọc, rồi nhập số
-   cm đã dịch. Để vật hiện trọn hai cạnh và chân trong ảnh. Camera tính tỉ lệ
-   ngang từ hai vị trí. Chương trình bắt đầu kiểm tra né ở mốc xa trừ
-   `AVOID_MARGIN_CM`.
-4. Đặt vật trở lại giữa vạch ở khoảng cách kiểm tra hiện trên màn hình.
-   Chương trình kiểm tra khoảng cách, vạch, khoảng trống đã khai báo và khả
-   năng theo dõi sàn. Bước này chỉ tính lệnh dự kiến. Khi đạt, số đo được lưu
-   vào `line_following/obstacle_profile.json` trên xe. Nếu kiểm tra thất bại,
-   tệp cũ vẫn còn nguyên.
+Nhấn **Enter** để dùng bộ thông số sẵn có hoặc gõ `sua` để chỉnh từng giá trị.
+Trong lúc chỉnh, Enter giữ số trong ngoặc vuông. Nếu nhập sai một mốc, chỉ
+cần nhập lại mốc đó.
+
+| Thông số | Mặc định |
+|---|---|
+| Xe dài × rộng | 24,3 × 19,2 cm |
+| Phía né và bề rộng trống tính từ tâm vạch | Trái, 40 cm |
+| Quãng tiến để chuyển ngang | 55 cm |
+| Quãng dừng dự phòng, gồm độ trễ và phần xe còn trôi | 15 cm |
+| Mốc gần và xa | 10 cm và 110 cm |
+| Mốc bắt đầu kiểm tra né | 105 cm |
+
+Các quãng đường trên là giá trị thử ban đầu. Kiểm tra khoảng trống bên trái
+trên toàn đoạn và đo lại quãng chuyển ngang, quãng dừng trên đoạn trống
+với mức ga đang dùng (`--avoid` giới hạn ga ở `0.065`).
+
+Cố định góc camera, để xe đứng yên thẳng vạch và dùng thước đo từ đầu xe
+đến mép gần nhất của vật. Với bộ mặc định, thực hiện lần lượt các bước sau.
+
+1. Đặt vật giữa vạch ở **10 cm**. Rút tay, nhấn Enter. Dịch vật ngang
+   **7 cm** theo thước, giữ nguyên khoảng cách dọc rồi nhấn Enter.
+2. Đặt lại vật giữa vạch ở **110 cm**. Nhấn Enter. Dịch vật ngang
+   **20 cm** rồi nhấn Enter. Ở cả hai mốc, nếu dịch khác số gợi ý, hãy
+   nhập số cm đã dịch thực tế. Giữ hai cạnh và chân vật trong ảnh.
+3. Đặt lại vật giữa vạch ở **87,5 cm** rồi nhấn Enter để kiểm tra. Chương
+   trình kiểm tra khoảng cách, vạch, khoảng trống đã khai báo và khả năng
+   theo dõi sàn. Khi đạt, số đo được lưu vào `line_following/obstacle_profile.json`
+   trên xe. Nếu kiểm tra thất bại, tệp cũ vẫn còn nguyên.
 
 Đo lại khi thay đổi vị trí camera, ga, lái, tải xe, mặt sàn hoặc bên né.
 Chương trình đối chiếu nguồn và độ phân giải, không tự phát hiện được việc

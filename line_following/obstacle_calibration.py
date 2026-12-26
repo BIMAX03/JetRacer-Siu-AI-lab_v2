@@ -54,15 +54,21 @@ def _save(cal):
                 path.unlink()
 
 
-def _cm(label):
+def _cm(label, default, *, above=0, at_most=math.inf):
     while True:
+        answer = input(f"{label} (cm) [{default:g}] > ").strip()
         try:
-            value = float(input(label + " (cm) > ").replace(",", "."))
-            if math.isfinite(value) and value > 0:
+            value = float(answer.replace(",", ".")) if answer else default
+            if not math.isfinite(value) or value <= 0:
+                raise ValueError
+            if value <= above:
+                print(f"Giá trị phải lớn hơn {above:g} cm. Nhập lại hoặc nhấn Enter.")
+            elif value > at_most:
+                print(f"Giá trị không được quá {at_most:g} cm. Nhập lại hoặc nhấn Enter.")
+            else:
                 return value
         except ValueError:
-            pass
-        print("Cần nhập số cm dương.")
+            print("Cần nhập số cm dương.")
 
 
 def _read(camera, size=None):
@@ -91,13 +97,15 @@ def _sample(camera, size, detector):
     return median(xs), median(ys)
 
 
-def _measure_row(camera, size, detector, distance):
+def _measure_row(camera, size, detector, distance, offset_cm):
     print(f"Đặt mép gần của vật cách đầu xe {distance:g} cm, tâm vật giữa vạch.")
     input("Rút tay khỏi ảnh rồi nhấn Enter. ")
     center, bottom = _sample(camera, size, detector)
     if abs(center - 0.5) > 0.08:
         raise ValueError("Vạch và tâm vật cần nằm gần giữa ảnh.")
-    offset = _cm("Dịch vật sang một bên, giữ nguyên khoảng cách dọc. Nhập độ dịch ngang")
+    print(f"Dịch vật ngang {offset_cm:g} cm, giữ nguyên mốc dọc. Rút tay rồi nhấn Enter."
+          " Nếu dịch khác, nhập số cm thực tế.")
+    offset = _cm("Độ dịch ngang", offset_cm)
     other, y = _sample(camera, size, detector)
     if abs(y - bottom) > 0.015 or abs(other - center) < 0.06:
         raise ValueError("Dịch xa hơn theo chiều ngang và giữ nguyên mốc dọc.")
@@ -133,38 +141,56 @@ def _check_target(camera, cal):
     raise ValueError("Chưa xác nhận được vật ổn định trên vạch.")
 
 
+def _settings():
+    cal = Calibration.from_config()
+    near, far = config.OBSTACLE_NEAR_CM, config.OBSTACLE_FAR_CM
+    direction = "trái" if cal.side == "left" else "phải"
+    print(f"Xe dài {cal.length_cm:g} cm, rộng {cal.width_cm:g} cm. "
+          f"Né {direction}, khoảng trống từ tâm vạch {cal.free_width_cm:g} cm.")
+    print(f"Quãng chuyển ngang {cal.shift_cm:g} cm, dừng dự phòng {cal.stop_cm:g} cm. "
+          f"Hai mốc đặt vật {near:g} cm và {far:g} cm.")
+    while True:
+        choice = input("Enter dùng cả bộ trên, gõ sua để chỉnh từng số > ").strip().lower()
+        if choice in ("", "sua", "sửa"):
+            break
+    if choice:
+        width = _cm("Rộng xe", cal.width_cm)
+        length = _cm("Dài xe", cal.length_cm)
+        while True:
+            side = input(f"Bên trống (left = trái, right = phải) [{cal.side}] > ").strip().lower()
+            if side in ("", "left", "right"):
+                break
+        cal = cal._replace(
+            width_cm=width, length_cm=length, side=side or cal.side,
+            free_width_cm=_cm("Bề rộng trống từ tâm vạch đến biên bên né", cal.free_width_cm),
+            shift_cm=_cm("Quãng tiến để chuyển ngang và song song vạch", cal.shift_cm),
+            stop_cm=_cm("Quãng dừng dự phòng gồm cả độ trễ", cal.stop_cm))
+    margin = config.AVOID_MARGIN_CM
+    minimum = cal.shift_cm + cal.stop_cm + max(cal.stop_cm, 2 * margin) + margin
+    if choice or near > cal.stop_cm:
+        near = _cm(f"Mốc gần, không quá {cal.stop_cm:g}", min(near, cal.stop_cm),
+                   at_most=cal.stop_cm)
+    if choice or far <= minimum:
+        far = _cm(f"Mốc xa, lớn hơn {minimum:g}", max(far, minimum + 10), above=minimum)
+    return cal._replace(detect_cm=far - margin), near, far
+
+
 def calibrate():
     print("Đo tại chỗ, không bật động cơ. Đặt xe thẳng trên vạch và cố định camera.")
-    width = _cm("Rộng xe")
-    length = _cm("Dài xe")
-    side = input("Bên đã kiểm tra trống (left = trái, right = phải) > ").strip().lower()
-    if side not in ("left", "right"):
-        raise ValueError("Nhập left hoặc right.")
-    free = _cm("Bề rộng trống nhỏ nhất từ tâm vạch đến biên bên né")
-    shift = _cm("Quãng tiến để dịch ngang đủ và song song vạch")
-    stop = _cm("Quãng dừng dự phòng gồm cả độ trễ")
-    near = _cm(f"Mốc gần, không quá {stop:g} cm")
-    minimum = shift + stop + max(stop, 2 * config.AVOID_MARGIN_CM) + config.AVOID_MARGIN_CM
-    far = _cm(f"Mốc xa, lớn hơn {minimum:g} cm")
-    if near > stop or far <= minimum:
-        raise ValueError("Hai mốc không đủ bao phủ quãng dừng và chuyển ngang.")
-
+    cal, near, far = _settings()
     camera = PilotCamera()
     try:
         size = _read(camera).shape[1::-1]
         detector = ObstacleDetector()
         rows = []
-        for distance in (near, far):
+        for distance, offset in ((near, 7), (far, 20)):
             while True:
                 try:
-                    rows.append(_measure_row(camera, size, detector, distance))
+                    rows.append(_measure_row(camera, size, detector, distance, offset))
                     break
                 except ValueError as exc:
                     print(f"{exc} Đo lại mốc này hoặc nhấn Ctrl+C để hủy.")
-        # Chừa một khoảng đệm tại mốc xa cho nhiễu vị trí chân vật.
-        detect = far - config.AVOID_MARGIN_CM
-        cal = Calibration(tuple(rows), side, width, length, free, shift, stop, detect,
-                          camera.source_id, size)
+        cal = cal._replace(rows=tuple(rows), source_id=camera.source_id, image_size=size)
         if not ObstacleAvoidance(cal).ready:
             raise ValueError("Thông số chưa đủ để né vật.")
         _check_target(camera, cal)

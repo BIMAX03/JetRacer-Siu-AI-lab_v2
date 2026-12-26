@@ -51,18 +51,20 @@ UPPER_OBSTACLE_HSV = np.array([102, 255, 255], dtype=np.uint8)
 OBSTACLE_MIN_AREA = 0.0012       # Tỉ lệ diện tích khung hình
 OBSTACLE_CONFIRM_FRAMES = 3
 
-# --calibrate lưu số đo riêng vào obstacle_profile.json. Nếu không có tệp
-# đó mới dùng các số đo bên dưới. Mỗi hàng gồm (cm từ đầu xe, y/H,
-# bề rộng mặt sàn ứng với cả khung hình ở hàng đó tính bằng cm).
+# Bộ thông số ban đầu. --calibrate đo hình học camera riêng trên từng xe
+# và lưu kết quả vào obstacle_profile.json. Không suy ra ảnh từ kích thước xe.
+# Mỗi hàng gồm (cm từ đầu xe, y/H, bề rộng sàn cả khung hình ở hàng đó).
 OBSTACLE_GROUND_ROWS = ()
-CAR_WIDTH_CM = 0.0
-CAR_LENGTH_CM = 0.0
+CAR_WIDTH_CM = 19.2
+CAR_LENGTH_CM = 24.3
 AVOID_SIDE = "left"             # Một phía cố định đã kiểm tra trên sa bàn
-AVOID_FREE_WIDTH_CM = 0.0       # Từ tâm vạch đến biên bên né
+AVOID_FREE_WIDTH_CM = 40.0      # Từ tâm vạch đến biên bên né
 AVOID_MARGIN_CM = 5.0
-AVOID_SHIFT_CM = 0.0            # Quãng tiến để chuyển sang bên, đo trên xe
-OBSTACLE_STOP_CM = 0.0          # Quãng dừng kể cả độ trễ, đo trên xe
-OBSTACLE_DETECT_CM = 0.0        # Phải lớn hơn AVOID_SHIFT_CM + OBSTACLE_STOP_CM
+AVOID_SHIFT_CM = 55.0           # Quãng chuyển ngang dự kiến, cần kiểm tra trên xe
+OBSTACLE_STOP_CM = 15.0         # Quãng dừng dự phòng gồm cả độ trễ
+OBSTACLE_NEAR_CM = 10.0         # Mốc gần để đặt vật khi đo
+OBSTACLE_FAR_CM = 110.0         # Mốc xa để đặt vật khi đo
+OBSTACLE_DETECT_CM = OBSTACLE_FAR_CM - AVOID_MARGIN_CM
 AVOID_THROTTLE = 0.065
 AVOID_MAX_STEERING = 0.65
 AVOID_TIMEOUT_SECONDS = 8.0
