@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+*.log
+.env
+.venv/
+venv/
+camera_test.jpg
+line_following/obstacle_profile.json
+auto/debug*.jpg
+datasets/
+.DS_Store
+/.Trash-*/
